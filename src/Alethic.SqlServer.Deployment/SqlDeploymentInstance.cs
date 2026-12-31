@@ -46,6 +46,16 @@ namespace Alethic.SqlServer.Deployment
         public ICollection<SqlDeploymentDatabase> Databases { get; } = new List<SqlDeploymentDatabase>();
 
         /// <summary>
+        /// Gets the categories of SQL Server Agent jobs to ensure on the instance.
+        /// </summary>
+        public ICollection<SqlDeploymentJobs> Jobs { get; } = new List<SqlDeploymentJobs>();
+
+        /// <summary>
+        /// Gets the SQL Server Agent jobs to drop from the instance.
+        /// </summary>
+        public ICollection<SqlDeploymentDropJob> DropJobs { get; } = new List<SqlDeploymentDropJob>();
+
+        /// <summary>
         /// Gets the information regarding the linked servers to configure on the instance.
         /// </summary>
         public ICollection<SqlDeploymentLinkedServer> LinkedServers { get; } = new List<SqlDeploymentLinkedServer>();
@@ -104,6 +114,16 @@ namespace Alethic.SqlServer.Deployment
                     yield return s;
 
             foreach (var i in Databases)
+                foreach (var s in i.Compile(context))
+                    yield return s;
+
+            // jobs come after the databases their steps run in
+            foreach (var i in Jobs)
+                foreach (var s in i.Compile(context))
+                    yield return s;
+
+            // dropped last, so what replaces a job is in place first
+            foreach (var i in DropJobs)
                 foreach (var s in i.Compile(context))
                     yield return s;
         }

@@ -172,6 +172,8 @@ namespace Alethic.SqlServer.Deployment
             p.TrustedAssemblies.AddRange(element.Elements(Xmlns + "TrustedAssembly").Select(i => LoadTrustedAssembly(context, i)));
             p.Logins.AddRange(element.Elements(Xmlns + "Login").Select(i => LoadLogin(context, i)));
             p.Databases.AddRange(element.Elements(Xmlns + "Database").Select(i => LoadDatabase(context, i)));
+            p.Jobs.AddRange(element.Elements(Xmlns + "Jobs").Select(i => LoadJobs(context, i)));
+            p.DropJobs.AddRange(element.Elements(Xmlns + "DropJob").Select(i => LoadDropJob(context, i)));
             p.LinkedServers.AddRange(element.Elements(Xmlns + "LinkedServer").Select(i => LoadLinkedServer(context, i)));
             p.Distributor = element.Element(Xmlns + "Distributor") is XElement distributor ? LoadDistributor(context, distributor) : null;
             p.Publisher = element.Element(Xmlns + "Publisher") is XElement publisher ? LoadPublisher(context, publisher) : null;
@@ -354,6 +356,62 @@ namespace Alethic.SqlServer.Deployment
             p.Name = (string)element.Attribute("Name");
             p.Type = (string)element.Attribute("Type");
             p.Password = (string)element.Attribute("Password");
+            return p;
+        }
+
+        static SqlDeploymentJobs LoadJobs(ReaderContext context, XElement element)
+        {
+            var p = new SqlDeploymentJobs();
+            p.Category = (string)element.Attribute("Category");
+            p.DropJobsNotInSource = (string)element.Attribute("DropJobsNotInSource");
+            p.Jobs.AddRange(element.Elements(Xmlns + "Job").Select(i => LoadJob(context, i)));
+            return p;
+        }
+
+        static SqlDeploymentJob LoadJob(ReaderContext context, XElement element)
+        {
+            var p = new SqlDeploymentJob();
+            p.Name = (string)element.Attribute("Name");
+            p.Description = (string)element.Attribute("Description");
+            p.Owner = (string)element.Attribute("Owner");
+            p.Enabled = (string)element.Attribute("Enabled");
+            foreach (var stepElement in element.Elements(Xmlns + "Step"))
+                p.Steps.Add(LoadJobStep(context, stepElement));
+            p.Schedules.AddRange(element.Elements(Xmlns + "Schedule").Select(i => LoadJobSchedule(context, i)));
+            return p;
+        }
+
+        static SqlDeploymentJobStep LoadJobStep(ReaderContext context, XElement element)
+        {
+            var p = new SqlDeploymentJobStep();
+            p.Name = (string)element.Attribute("Name");
+            p.Subsystem = (string)element.Attribute("Subsystem");
+            p.Database = (string)element.Attribute("Database");
+            p.OnSuccess = (string)element.Attribute("OnSuccess");
+            p.OnFailure = (string)element.Attribute("OnFailure");
+            p.RetryAttempts = (string)element.Attribute("RetryAttempts");
+            p.RetryInterval = (string)element.Attribute("RetryInterval");
+            p.Command = element.Value;
+            return p;
+        }
+
+        static SqlDeploymentJobSchedule LoadJobSchedule(ReaderContext context, XElement element)
+        {
+            var p = new SqlDeploymentJobSchedule();
+            p.Name = (string)element.Attribute("Name");
+            p.Days = (string)element.Attribute("Days");
+            p.DayOfMonth = (string)element.Attribute("DayOfMonth");
+            p.Time = (string)element.Attribute("Time");
+            p.Every = (string)element.Attribute("Every");
+            p.Until = (string)element.Attribute("Until");
+            p.Enabled = (string)element.Attribute("Enabled");
+            return p;
+        }
+
+        static SqlDeploymentDropJob LoadDropJob(ReaderContext context, XElement element)
+        {
+            var p = new SqlDeploymentDropJob();
+            p.Name = (string)element.Attribute("Name");
             return p;
         }
 
