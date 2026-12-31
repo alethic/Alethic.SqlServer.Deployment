@@ -92,6 +92,47 @@ A `User` element on a `Database` ensures a database user mapped to a server logi
 
 `Name` is the user's name, the login's when absent. The user is found by the login's SID, whatever its name; failing that, a user of its `Name` mapped to another login, or to none, as a restore from another server leaves it, is mapped to the login; failing that, it is created `FOR LOGIN`. It then joins each `Role` it is not already a member of; a role that does not exist fails the deployment. The login's own user in a database it owns is `dbo`, which joins no role. An absent or empty `Login` compiles to nothing. No user is ever dropped, and no membership removed. Under a dry run the step reports what it would create, map or join.
 
+### Jobs
+
+A `Jobs` element on an `Instance` ensures the SQL Server Agent jobs of a category, after that instance's databases deploy, so the databases their steps run in exist. The category belongs to the manifest: a job described is created, or changed where it differs, and **a job in the category that is no longer described is removed**. Jobs in other categories are never touched.
+
+```
+<Instance Name="[InstanceName]">
+    <Jobs Category="Maintenance">
+        <Job Name="Index maintenance" Owner="sa" Description="Weekly index and statistics maintenance">
+            <Step Name="Optimize" Database="DBA">
+                EXEC dbo.IndexOptimize @Databases = 'USER_DATABASES';
+            </Step>
+            <Schedule Name="Sunday" Days="Sunday" Time="01:00" />
+        </Job>
+        <Job Name="Log backup" Enabled="[LogBackupEnabled]">
+            <Step Name="Back up" Database="DBA">EXEC dbo.BackUpLogs;</Step>
+            <Schedule Name="Every 15 minutes" Every="00:15" />
+        </Job>
+    </Jobs>
+    <RemoveJob Name="Old index maintenance" />
+</Instance>
+```
+
+A `Category` that expands to an empty string compiles to nothing, so jobs can be left alone wherever a parameter is not set; one without a `Job` in it removes every job of the category. The category is created when missing. One that SQL Server comes with, such as `Database Maintenance`, fails the deployment, since it can hold jobs that are not the manifest's. Describe a category in one place only: two `Jobs` elements with the same one would each remove the other's jobs.
+
+A job is found by its name, and brought into the category from another one. `Enabled` defaults to `true`. Without an `Owner` or a `Description` an existing job keeps its own, and a new job belongs to the login that deploys it.
+
+Each `Step` holds its command. Its attributes, besides `Name`:
+
+| Attribute | Meaning | Default |
+| --- | --- | --- |
+| `Subsystem` | what runs the command, as SQL Server Agent names it: `TSQL`, `CmdExec`, `PowerShell`, `SSIS` | `TSQL` |
+| `Database` | the database a `TSQL` step runs in | `master` |
+| `OnSuccess`, `OnFailure` | what follows: `Next`, `Success` or `Failure`, the last two ending the job | the next step, or success after the last; `Failure` |
+| `RetryAttempts`, `RetryInterval` | how often a failed step is tried again, and the minutes between | `0` |
+
+A command is expanded like any other value, so `[Name]` in it is replaced where `Name` is a parameter of the manifest.
+
+A `Schedule` runs every day, or on `Days` of the week by their English names, or on a `DayOfMonth`. It runs once, at `Time` (midnight when absent), or repeats from it at `Every`, until `Until`. Times are hours and minutes, in the server's time zone.
+
+A job that matches is not touched. One that differs is changed in place, in a transaction, and keeps its history; when any of its steps or schedules differ, all of them are replaced. `RemoveJob` removes a job by name whatever its category, a maintenance plan's along with its subplan. Under a dry run each step reports what it would create, change or remove. Deploying jobs needs `sysadmin`, and running them needs SQL Server Agent, which Express and LocalDB don't have, though they keep the jobs.
+
 ### Packages: when a database deploys
 
 A `Package` records a tag on its database once deployed: a hash of the DACPAC's content and of the SQLCMD variable values it was deployed with. A deployment whose tag matches the database's is skipped, so a database deploys again when the package changes or when its variable values do. The DACPAC's version only guards against deploying an older package over a newer one: a database whose recorded version is newer than the package's is left alone. `IgnoreDacTag` and `IgnoreDacVersion` turn either check off.
