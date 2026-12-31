@@ -14,7 +14,7 @@ namespace Alethic.SqlServer.Deployment.Tests
 {
 
     /// <summary>
-    /// The Jobs and RemoveJob steps: what a manifest compiles to, and what it does to a LocalDB instance,
+    /// The Jobs and DropJob steps: what a manifest compiles to, and what it does to a LocalDB instance,
     /// which keeps SQL Server Agent's jobs though it has no Agent to run them. The LocalDB tests are
     /// inconclusive when LocalDB is not available on the machine.
     /// </summary>
@@ -64,18 +64,18 @@ namespace Alethic.SqlServer.Deployment.Tests
         [TestMethod]
         public void Jobs_should_compile_each_job_then_the_category()
         {
-            var a = Compile($@"<Jobs Category=""Test""><Job Name=""A"">{Step}</Job><Job Name=""B"">{Step}</Job></Jobs><RemoveJob Name=""C"" />").Targets["Jobs"].Actions;
+            var a = Compile($@"<Jobs Category=""Test"" DropJobsNotInSource=""true""><Job Name=""A"">{Step}</Job><Job Name=""B"">{Step}</Job></Jobs><DropJob Name=""C"" />").Targets["Jobs"].Actions;
             a.Should().HaveCount(4);
             ((SqlDeploymentJobAction)a[0]).Name.Should().Be("A");
             ((SqlDeploymentJobAction)a[1]).Name.Should().Be("B");
             ((SqlDeploymentJobCategoryAction)a[2]).Jobs.Should().Equal("A", "B");
-            ((SqlDeploymentRemoveJobAction)a[3]).Name.Should().Be("C");
+            ((SqlDeploymentDropJobAction)a[3]).Name.Should().Be("C");
         }
 
         [TestMethod]
         public void Category_without_jobs_should_compile_to_an_empty_category()
         {
-            var a = Compile(@"<Jobs Category=""Test"" />").Targets["Jobs"].Actions;
+            var a = Compile(@"<Jobs Category=""Test"" DropJobsNotInSource=""true"" />").Targets["Jobs"].Actions;
             ((SqlDeploymentJobCategoryAction)a.Single()).Jobs.Should().BeEmpty();
         }
 
@@ -161,7 +161,7 @@ namespace Alethic.SqlServer.Deployment.Tests
         }
 
         [TestMethod]
-        public async Task Job_should_be_created_left_alone_changed_and_removed()
+        public async Task Job_should_be_created_left_alone_changed_and_dropped()
         {
             await using var server = await LocalServer.OpenAsync();
             var job = server.Name("Job");
@@ -202,9 +202,23 @@ namespace Alethic.SqlServer.Deployment.Tests
             (await server.ExecuteAsync(Manifest("SELECT 2", "06:00"))).Should().Contain($"Changed job {job}: enabled.");
             (await server.ScalarAsync($"SELECT CONVERT(int, enabled) FROM msdb.dbo.sysjobs WHERE job_id = '{id}'")).Should().Be(1);
 
-            // no longer described: removed, with its schedules
-            (await server.ExecuteAsync($@"<Jobs Category=""{server.Category}"" />")).Should().Contain($"Removed job {job}.");
+            // no longer described: dropped, with its schedules
+            (await server.ExecuteAsync($@"<Jobs Category=""{server.Category}"" DropJobsNotInSource=""true"" />")).Should().Contain($"Dropped job {job}.");
             (await server.JobExistsAsync(job)).Should().BeFalse();
+        }
+
+        [TestMethod]
+        [DataRow(@"")]
+        [DataRow(@"DropJobsNotInSource=""""")]
+        [DataRow(@"DropJobsNotInSource=""false""")]
+        public async Task Job_no_longer_described_should_be_left_alone_unless_asked(string attribute)
+        {
+            await using var server = await LocalServer.OpenAsync();
+            var (kept, gone) = (server.Name("Kept"), server.Name("Gone"));
+            await server.ExecuteAsync($@"<Jobs Category=""{server.Category}""><Job Name=""{kept}"">{Step}</Job><Job Name=""{gone}"">{Step}</Job></Jobs>");
+
+            await server.ExecuteAsync($@"<Jobs Category=""{server.Category}"" {attribute}><Job Name=""{kept}"">{Step}</Job></Jobs>");
+            (await server.JobExistsAsync(gone)).Should().BeTrue();
         }
 
         [TestMethod]
@@ -214,7 +228,7 @@ namespace Alethic.SqlServer.Deployment.Tests
             var other = server.Name("Other");
             await server.NonQueryAsync($"EXEC msdb.dbo.sp_add_job @job_name = N'{other}'");
 
-            await server.ExecuteAsync($@"<Jobs Category=""{server.Category}""><Job Name=""{server.Name("Job")}"">{Step}</Job></Jobs>");
+            await server.ExecuteAsync($@"<Jobs Category=""{server.Category}"" DropJobsNotInSource=""true""><Job Name=""{server.Name("Job")}"">{Step}</Job></Jobs>");
             (await server.JobExistsAsync(other)).Should().BeTrue();
         }
 
@@ -236,7 +250,7 @@ namespace Alethic.SqlServer.Deployment.Tests
             var other = server.Name("Other");
             await server.NonQueryAsync($"EXEC msdb.dbo.sp_add_job @job_name = N'{other}'");
 
-            Func<Task> execute = () => server.ExecuteAsync(@"<Jobs Category=""[Uncategorized (Local)]"" />");
+            Func<Task> execute = () => server.ExecuteAsync(@"<Jobs Category=""[Uncategorized (Local)]"" DropJobsNotInSource=""true"" />");
             await execute.Should().ThrowAsync<SqlDeploymentException>();
             (await server.JobExistsAsync(other)).Should().BeTrue();
         }
@@ -248,10 +262,10 @@ namespace Alethic.SqlServer.Deployment.Tests
             var (kept, gone, added) = (server.Name("Kept"), server.Name("Gone"), server.Name("Added"));
             await server.ExecuteAsync($@"<Jobs Category=""{server.Category}""><Job Name=""{kept}"">{Step}</Job><Job Name=""{gone}"">{Step}</Job></Jobs>");
 
-            var log = await server.ExecuteAsync($@"<Jobs Category=""{server.Category}""><Job Name=""{kept}"" Enabled=""false"">{Step}</Job><Job Name=""{added}"">{Step}</Job></Jobs>", dryRun: true);
+            var log = await server.ExecuteAsync($@"<Jobs Category=""{server.Category}"" DropJobsNotInSource=""true""><Job Name=""{kept}"" Enabled=""false"">{Step}</Job><Job Name=""{added}"">{Step}</Job></Jobs>", dryRun: true);
             log.Should().Contain($"Dry run: would change job {kept}: enabled.");
             log.Should().Contain($"Dry run: would create job {added}.");
-            log.Should().Contain($"Dry run: would remove job {gone}.");
+            log.Should().Contain($"Dry run: would drop job {gone}.");
 
             (await server.ScalarAsync($"SELECT CONVERT(int, enabled) FROM msdb.dbo.sysjobs WHERE name = N'{kept}'")).Should().Be(1);
             (await server.JobExistsAsync(gone)).Should().BeTrue();
@@ -283,19 +297,19 @@ namespace Alethic.SqlServer.Deployment.Tests
         }
 
         [TestMethod]
-        public async Task RemoveJob_should_remove_a_job_and_accept_one_that_is_gone()
+        public async Task DropJob_should_drop_a_job_and_accept_one_that_is_gone()
         {
             await using var server = await LocalServer.OpenAsync();
             var job = server.Name("Job");
             await server.NonQueryAsync($"EXEC msdb.dbo.sp_add_job @job_name = N'{job}'");
 
-            (await server.ExecuteAsync($@"<RemoveJob Name=""{job}"" />")).Should().Contain($"Removed job {job}.");
+            (await server.ExecuteAsync($@"<DropJob Name=""{job}"" />")).Should().Contain($"Dropped job {job}.");
             (await server.JobExistsAsync(job)).Should().BeFalse();
-            (await server.ExecuteAsync($@"<RemoveJob Name=""{job}"" />")).Should().Contain($"Job {job} does not exist.");
+            (await server.ExecuteAsync($@"<DropJob Name=""{job}"" />")).Should().Contain($"Job {job} does not exist.");
         }
 
         [TestMethod]
-        public async Task RemoveJob_should_remove_the_job_of_a_maintenance_plan()
+        public async Task DropJob_should_drop_the_job_of_a_maintenance_plan()
         {
             await using var server = await LocalServer.OpenAsync();
             var job = server.Name("Plan.Subplan_1");
@@ -304,7 +318,7 @@ namespace Alethic.SqlServer.Deployment.Tests
                 EXEC msdb.dbo.sp_add_job @job_name = N'{job}', @job_id = @job_id OUTPUT;
                 INSERT INTO msdb.dbo.sysmaintplan_subplans (subplan_id, subplan_name, plan_id, job_id) VALUES (NEWID(), N'Subplan_1', @plan_id, @job_id);");
 
-            await server.ExecuteAsync($@"<RemoveJob Name=""{job}"" />");
+            await server.ExecuteAsync($@"<DropJob Name=""{job}"" />");
             (await server.JobExistsAsync(job)).Should().BeFalse();
         }
 

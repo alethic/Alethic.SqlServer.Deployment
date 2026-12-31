@@ -96,14 +96,6 @@ namespace Alethic.SqlServer.Deployment
         {
             using var cnn = await OpenConnectionAsync(cancellationToken);
 
-            // a built-in category holds jobs that are not the manifest's, so it is refused before any
-            // job is put in it
-            if (await SqlAgentJobs.IsBuiltInCategoryAsync(cnn, Category, cancellationToken))
-            {
-                SqlAgentJobs.Fail(context, $"Job category '{Category}' is SQL Server's own; jobs need a category of their own.");
-                return;
-            }
-
             var t = await cnn.LoadDataTableAsync($@"
                 SELECT      j.job_id,
                             CONVERT(int, j.enabled)                         AS enabled,

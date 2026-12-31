@@ -6,7 +6,7 @@ namespace Alethic.SqlServer.Deployment
     /// <summary>
     /// Ensures a SQL Server Agent job does not exist, whatever its category.
     /// </summary>
-    public class SqlDeploymentRemovedJob
+    public class SqlDeploymentDropJob
     {
 
         /// <summary>
@@ -15,7 +15,7 @@ namespace Alethic.SqlServer.Deployment
         public SqlDeploymentExpression? Name { get; set; }
 
         /// <summary>
-        /// Generates the steps required to remove the job.
+        /// Generates the steps required to drop the job.
         /// </summary>
         /// <param name="context"></param>
         /// <returns></returns>
@@ -25,7 +25,7 @@ namespace Alethic.SqlServer.Deployment
             if (string.IsNullOrEmpty(name))
                 yield break;
 
-            yield return new SqlDeploymentRemoveJobAction(context.Instance, name);
+            yield return new SqlDeploymentDropJobAction(context.Instance, name);
         }
 
     }

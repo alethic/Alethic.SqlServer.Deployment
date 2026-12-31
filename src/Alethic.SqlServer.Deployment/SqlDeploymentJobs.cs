@@ -6,19 +6,24 @@ namespace Alethic.SqlServer.Deployment
 {
 
     /// <summary>
-    /// Ensures the SQL Server Agent jobs of a category: each job described exists as described, and
-    /// a job in the category that is not described is removed.
+    /// Ensures the SQL Server Agent jobs of a category exist as described, and can drop those in the
+    /// category that are not described.
     /// </summary>
     public class SqlDeploymentJobs
     {
 
         /// <summary>
-        /// Gets or sets the name of the job category the jobs are kept in, created when missing. The
-        /// category belongs to the manifest: a job found in it that is not among <see cref="Jobs"/> is
-        /// removed. When the expression expands to an empty string nothing is compiled, so a manifest
-        /// can leave jobs alone wherever a parameter is not set.
+        /// Gets or sets the name of the job category the jobs are kept in, created when missing. When
+        /// the expression expands to an empty string nothing is compiled, so a manifest can leave jobs
+        /// alone wherever a parameter is not set.
         /// </summary>
         public SqlDeploymentExpression? Category { get; set; }
+
+        /// <summary>
+        /// Gets or sets whether a job found in the category that is not among <see cref="Jobs"/> is dropped.
+        /// The default is <c>false</c>.
+        /// </summary>
+        public SqlDeploymentExpression? DropJobsNotInSource { get; set; }
 
         /// <summary>
         /// Gets the jobs of the category.
@@ -49,8 +54,9 @@ namespace Alethic.SqlServer.Deployment
             foreach (var action in actions)
                 yield return action;
 
-            // after the jobs, so one brought in from another category is in place first
-            yield return new SqlDeploymentJobCategoryAction(context.Instance, category, actions.Select(i => i.Name));
+            // after the jobs, so what replaces a job is in place first
+            if (SqlDeploymentJob.ExpandBoolean(DropJobsNotInSource, context, false))
+                yield return new SqlDeploymentJobCategoryAction(context.Instance, category, actions.Select(i => i.Name));
         }
 
     }

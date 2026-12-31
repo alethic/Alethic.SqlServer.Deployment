@@ -13,7 +13,7 @@ namespace Alethic.SqlServer.Deployment
 {
 
     /// <summary>
-    /// Removes the SQL Server Agent jobs of a category that are not among those named.
+    /// Drops the SQL Server Agent jobs of a category that are not among those named.
     /// </summary>
     public class SqlDeploymentJobCategoryAction : SqlDeploymentAction
     {
@@ -77,7 +77,7 @@ namespace Alethic.SqlServer.Deployment
 
             foreach (DataRow row in t.Rows)
                 if (Jobs.Contains((string)row["name"], StringComparer.OrdinalIgnoreCase) == false)
-                    await SqlAgentJobs.RemoveAsync(context, cnn, (Guid)row["job_id"], (string)row["name"], cancellationToken);
+                    await SqlAgentJobs.DropAsync(context, cnn, (Guid)row["job_id"], (string)row["name"], cancellationToken);
         }
 
     }

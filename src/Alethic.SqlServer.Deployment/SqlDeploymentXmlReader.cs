@@ -173,7 +173,7 @@ namespace Alethic.SqlServer.Deployment
             p.Logins.AddRange(element.Elements(Xmlns + "Login").Select(i => LoadLogin(context, i)));
             p.Databases.AddRange(element.Elements(Xmlns + "Database").Select(i => LoadDatabase(context, i)));
             p.Jobs.AddRange(element.Elements(Xmlns + "Jobs").Select(i => LoadJobs(context, i)));
-            p.RemovedJobs.AddRange(element.Elements(Xmlns + "RemoveJob").Select(i => LoadRemovedJob(context, i)));
+            p.DropJobs.AddRange(element.Elements(Xmlns + "DropJob").Select(i => LoadDropJob(context, i)));
             p.LinkedServers.AddRange(element.Elements(Xmlns + "LinkedServer").Select(i => LoadLinkedServer(context, i)));
             p.Distributor = element.Element(Xmlns + "Distributor") is XElement distributor ? LoadDistributor(context, distributor) : null;
             p.Publisher = element.Element(Xmlns + "Publisher") is XElement publisher ? LoadPublisher(context, publisher) : null;
@@ -363,6 +363,7 @@ namespace Alethic.SqlServer.Deployment
         {
             var p = new SqlDeploymentJobs();
             p.Category = (string)element.Attribute("Category");
+            p.DropJobsNotInSource = (string)element.Attribute("DropJobsNotInSource");
             p.Jobs.AddRange(element.Elements(Xmlns + "Job").Select(i => LoadJob(context, i)));
             return p;
         }
@@ -407,9 +408,9 @@ namespace Alethic.SqlServer.Deployment
             return p;
         }
 
-        static SqlDeploymentRemovedJob LoadRemovedJob(ReaderContext context, XElement element)
+        static SqlDeploymentDropJob LoadDropJob(ReaderContext context, XElement element)
         {
-            var p = new SqlDeploymentRemovedJob();
+            var p = new SqlDeploymentDropJob();
             p.Name = (string)element.Attribute("Name");
             return p;
         }

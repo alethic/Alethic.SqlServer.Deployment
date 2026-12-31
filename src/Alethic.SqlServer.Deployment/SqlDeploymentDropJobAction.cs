@@ -10,9 +10,9 @@ namespace Alethic.SqlServer.Deployment
 {
 
     /// <summary>
-    /// Removes a SQL Server Agent job, if it exists.
+    /// Drops a SQL Server Agent job, if it exists.
     /// </summary>
-    public class SqlDeploymentRemoveJobAction : SqlDeploymentAction
+    public class SqlDeploymentDropJobAction : SqlDeploymentAction
     {
 
         /// <summary>
@@ -20,7 +20,7 @@ namespace Alethic.SqlServer.Deployment
         /// </summary>
         /// <param name="instance"></param>
         /// <param name="name"></param>
-        public SqlDeploymentRemoveJobAction(SqlInstance instance, string name) :
+        public SqlDeploymentDropJobAction(SqlInstance instance, string name) :
             base(instance)
         {
             if (string.IsNullOrEmpty(name))
@@ -48,7 +48,7 @@ namespace Alethic.SqlServer.Deployment
             using var cnn = await OpenConnectionAsync(cancellationToken);
 
             if (await cnn.ExecuteScalarAsync($"SELECT job_id FROM msdb.dbo.sysjobs WHERE name = {Name} AND originating_server_id = 0", cancellationToken: cancellationToken) is Guid jobId)
-                await SqlAgentJobs.RemoveAsync(context, cnn, jobId, Name, cancellationToken);
+                await SqlAgentJobs.DropAsync(context, cnn, jobId, Name, cancellationToken);
             else
                 context.Logger.LogInformation("Job {Name} does not exist.", Name);
         }

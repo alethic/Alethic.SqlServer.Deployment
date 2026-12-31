@@ -94,11 +94,11 @@ A `User` element on a `Database` ensures a database user mapped to a server logi
 
 ### Jobs
 
-A `Jobs` element on an `Instance` ensures the SQL Server Agent jobs of a category, after that instance's databases deploy, so the databases their steps run in exist. The category belongs to the manifest: a job described is created, or changed where it differs, and **a job in the category that is no longer described is removed**. Jobs in other categories are never touched.
+A `Jobs` element on an `Instance` ensures the SQL Server Agent jobs of a category, after that instance's databases deploy, so the databases their steps run in exist. A job described is created, or changed where it differs.
 
 ```
 <Instance Name="[InstanceName]">
-    <Jobs Category="Maintenance">
+    <Jobs Category="Maintenance" DropJobsNotInSource="true">
         <Job Name="Index maintenance" Owner="sa" Description="Weekly index and statistics maintenance">
             <Step Name="Optimize" Database="DBA">
                 EXEC dbo.IndexOptimize @Databases = 'USER_DATABASES';
@@ -110,11 +110,13 @@ A `Jobs` element on an `Instance` ensures the SQL Server Agent jobs of a categor
             <Schedule Name="Every 15 minutes" Every="00:15" />
         </Job>
     </Jobs>
-    <RemoveJob Name="Old index maintenance" />
+    <DropJob Name="Old index maintenance" />
 </Instance>
 ```
 
-A `Category` that expands to an empty string compiles to nothing, so jobs can be left alone wherever a parameter is not set; one without a `Job` in it removes every job of the category. The category is created when missing. One that SQL Server comes with, such as `Database Maintenance`, fails the deployment, since it can hold jobs that are not the manifest's. Describe a category in one place only: two `Jobs` elements with the same one would each remove the other's jobs.
+With `DropJobsNotInSource` set to `true`, a job in the category that the manifest no longer describes is dropped, as DacFx's `DropObjectsNotInSource` does with a database's objects. It is `false` when absent. Jobs in other categories are never dropped by it, and it fails the deployment for a category that SQL Server comes with, such as `Database Maintenance`, since that can hold jobs that are not the manifest's. Describe such a category in one place only: two `Jobs` elements with the same one would each drop the other's jobs.
+
+The category is created when missing. A `Category` that expands to an empty string compiles to nothing, so jobs can be left alone wherever a parameter is not set.
 
 A job is found by its name, and brought into the category from another one. `Enabled` defaults to `true`. Without an `Owner` or a `Description` an existing job keeps its own, and a new job belongs to the login that deploys it.
 
@@ -131,7 +133,7 @@ A command is expanded like any other value, so `[Name]` in it is replaced where 
 
 A `Schedule` runs every day, or on `Days` of the week by their English names, or on a `DayOfMonth`. It runs once, at `Time` (midnight when absent), or repeats from it at `Every`, until `Until`. Times are hours and minutes, in the server's time zone.
 
-A job that matches is not touched. One that differs is changed in place, in a transaction, and keeps its history; when any of its steps or schedules differ, all of them are replaced. `RemoveJob` removes a job by name whatever its category, a maintenance plan's along with its subplan. Under a dry run each step reports what it would create, change or remove. Deploying jobs needs `sysadmin`, and running them needs SQL Server Agent, which Express and LocalDB don't have, though they keep the jobs.
+A job that matches is not touched. One that differs is changed in place, in a transaction, and keeps its history; when any of its steps or schedules differ, all of them are replaced. `DropJob` drops a job by name whatever its category, a maintenance plan's along with its subplan. Under a dry run each step reports what it would create, change or drop. Deploying jobs needs `sysadmin`, and running them needs SQL Server Agent, which Express and LocalDB don't have, though they keep the jobs.
 
 ### Packages: when a database deploys
 

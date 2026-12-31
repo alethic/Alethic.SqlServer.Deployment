@@ -51,9 +51,9 @@ namespace Alethic.SqlServer.Deployment
         public ICollection<SqlDeploymentJobs> Jobs { get; } = new List<SqlDeploymentJobs>();
 
         /// <summary>
-        /// Gets the SQL Server Agent jobs to remove from the instance.
+        /// Gets the SQL Server Agent jobs to drop from the instance.
         /// </summary>
-        public ICollection<SqlDeploymentRemovedJob> RemovedJobs { get; } = new List<SqlDeploymentRemovedJob>();
+        public ICollection<SqlDeploymentDropJob> DropJobs { get; } = new List<SqlDeploymentDropJob>();
 
         /// <summary>
         /// Gets the information regarding the linked servers to configure on the instance.
@@ -122,8 +122,8 @@ namespace Alethic.SqlServer.Deployment
                 foreach (var s in i.Compile(context))
                     yield return s;
 
-            // removed last, so what replaces a job is in place first
-            foreach (var i in RemovedJobs)
+            // dropped last, so what replaces a job is in place first
+            foreach (var i in DropJobs)
                 foreach (var s in i.Compile(context))
                     yield return s;
         }

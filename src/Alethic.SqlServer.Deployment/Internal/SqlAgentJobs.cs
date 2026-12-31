@@ -27,8 +27,8 @@ namespace Alethic.SqlServer.Deployment.Internal
         }
 
         /// <summary>
-        /// Removes a job, with its history and the schedules no other job uses. A maintenance plan's job
-        /// is removed along with the subplan it runs, which would otherwise keep it.
+        /// Drops a job, with its history and the schedules no other job uses. A maintenance plan's job
+        /// is dropped along with the subplan it runs, which would otherwise keep it.
         /// </summary>
         /// <param name="context"></param>
         /// <param name="cnn"></param>
@@ -36,11 +36,11 @@ namespace Alethic.SqlServer.Deployment.Internal
         /// <param name="name"></param>
         /// <param name="cancellationToken"></param>
         /// <returns></returns>
-        public static async Task RemoveAsync(SqlDeploymentExecuteContext context, SqlConnection cnn, Guid jobId, string name, CancellationToken cancellationToken)
+        public static async Task DropAsync(SqlDeploymentExecuteContext context, SqlConnection cnn, Guid jobId, string name, CancellationToken cancellationToken)
         {
             if (context.DryRun)
             {
-                context.Logger.LogInformation("Dry run: would remove job {Name}.", name);
+                context.Logger.LogInformation("Dry run: would drop job {Name}.", name);
                 return;
             }
 
@@ -51,7 +51,7 @@ namespace Alethic.SqlServer.Deployment.Internal
                 IF EXISTS (SELECT * FROM msdb.dbo.sysjobs WHERE job_id = {jobId})
                     EXEC msdb.dbo.sp_delete_job @job_id = {jobId}, @delete_unused_schedule = 1;", cancellationToken: cancellationToken);
 
-            context.Logger.LogInformation("Removed job {Name}.", name);
+            context.Logger.LogInformation("Dropped job {Name}.", name);
         }
 
         /// <summary>
